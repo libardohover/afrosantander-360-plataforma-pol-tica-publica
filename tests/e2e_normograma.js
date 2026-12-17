@@ -1,0 +1,23 @@
+const path=require('path'),os=require('os'),fs=require('fs');const BASE='file://'+path.resolve(__dirname,'../app/index.html');const OUT=fs.mkdtempSync(path.join(os.tmpdir(),'afro-e2e-'));
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1400,height:900}});
+const errs=[];p.on('pageerror',e=>errs.push('PAGEERR '+e.message));p.on('console',m=>{if(m.type()==='error')errs.push('CONSOLE '+m.text())});
+await p.goto(BASE+'');
+await p.evaluate(()=>{localStorage.clear();localStorage.setItem('as_rol','ciudadano')});await p.reload();
+await p.goto(BASE+'#m17');await p.waitForTimeout(200);
+console.log('h2',await p.$eval('main h2',e=>e.innerText));
+const cnt=async()=>p.$eval('#ncount',e=>e.innerText);console.log('inicial',await cnt());
+await p.fill('#nq','consulta previa');await p.waitForTimeout(100);console.log('q=consulta previa',await cnt(), await p.$$eval('details.nrm:not([hidden]) .nid',a=>a.map(x=>x.innerText).join(' ')));
+await p.fill('#nq','');await p.selectOption('#nniv','Departamental');console.log('Departamental',await cnt());
+await p.selectOption('#nniv','');await p.selectOption('#nvig','Sin efectos o subrogada');console.log('sin efectos',await cnt(),await p.$$eval('details.nrm:not([hidden]) .ntit b',a=>a.map(x=>x.innerText).join('; ')));
+await p.selectOption('#nvig','');await p.selectOption('#nlin','1');console.log('linea1',await cnt());await p.selectOption('#nlin','');
+await p.fill('#nq','catedra');await p.waitForTimeout(50);console.log('catedra (sin tilde)',await cnt());await p.fill('#nq','');await p.evaluate(()=>filtrarNorm());
+await p.click('details#NG04 summary');console.log('NG04 open', (await p.$eval('#NG04 .nbody',e=>e.innerText)).slice(0,500).replace(/\n/g,' | '));
+await p.click('a[data-nrm="NG36"]');await p.waitForTimeout(400);console.log('NG36 open',await p.$eval('#NG36',e=>e.open));
+await p.click('#nexp');await p.waitForTimeout(100);console.log('csv rows',await p.$eval('#csvtxt',e=>e.value.split('\n').length));
+await p.keyboard.press('Escape');
+await p.goto(BASE+'#m15');await p.goto(BASE+'#m17');await p.waitForTimeout(200);
+await p.click('details#NG21 summary');await p.screenshot({path:OUT+'/m17.png',fullPage:false});
+await p.evaluate(()=>localStorage.setItem('as_rol','superadmin'));await p.goto(BASE+'#m13');await p.reload();await p.waitForTimeout(200);
+for(const q of ['¿Qué norma regula la comisión consultiva departamental?','¿Está suspendida la elección de la consultiva en Santander?','¿Qué pasó con el Ministerio de Igualdad?']){await p.fill('#qia',q);await p.click('#fia button');await p.waitForTimeout(100);console.log('IA>',q,'=>',(await p.$eval('#ria',e=>e.innerText)).slice(0,500).replace(/\n/g,' '));}
+console.log('ERRORS',errs);await b.close();})();
